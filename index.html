@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Khusus Admin &amp; Finance | Multi-PT Procurement</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            slateInk: '#0F172A',
+            paper: '#F8FAFC',
+            treasury: '#047857',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    a[href], button:not(:disabled), select:not(:disabled), input[type="checkbox"]:not(:disabled), [role="tab"] {
+      cursor: pointer;
+    }
+    button:disabled, select:disabled, input:disabled {
+      cursor: not-allowed;
+    }
+    :focus-visible {
+      outline: 2px solid #047857;
+      outline-offset: 2px;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- Lock Screen Overlay -->
+  <div id="lockScreen" class="hidden fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="bg-white border border-slate-200 rounded-lg max-w-md w-full p-6 shadow-lg">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-md bg-slate-900 text-white flex items-center justify-center font-mono font-semibold text-sm">AF</div>
+        <div>
+          <h2 id="lockTitle" class="text-lg font-bold text-slate-900">Portal Terkunci</h2>
+          <p class="text-xs text-slate-600">Sesi Admin &amp; Finance diamankan sementara.</p>
+        </div>
+      </div>
+      <form id="unlockForm" class="space-y-4">
+        <div>
+          <label for="pinInput" class="block text-sm font-medium text-slate-700 mb-1">Masukkan PIN Akses (Default: 1234)</label>
+          <input id="pinInput" type="password" inputmode="numeric" value="1234" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md font-mono text-sm text-slate-900" />
+        </div>
+        <p id="pinError" class="hidden text-xs font-medium text-red-700">PIN tidak sesuai. Gunakan 1234 untuk membuka sesi demo.</p>
+        <button type="submit" class="w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-md px-4 py-2 transition-colors">
+          Buka Sesi Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-slateInk text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-emerald-700 text-white flex items-center justify-center shrink-0 font-mono font-semibold text-sm" aria-hidden="true">
+          FIN
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Portal Khusus Admin &amp; Finance</h1>
+          <p class="text-xs text-slate-300 mt-0.5 tracking-wide">PT SANPOTA BATARA &bull; PT WIGUNA INTI &bull; PT VISCATA INSPIRASI</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" data-switch-tab="sheets" class="min-h-[44px] px-3.5 py-2 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition-colors">
+          Google Sheets Finance
+        </button>
+        <button type="button" data-switch-tab="input" class="min-h-[44px] px-3.5 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs sm:text-sm font-medium transition-colors">
+          Form Karyawan
+        </button>
+        <button type="button" id="lockBtn" class="min-h-[44px] px-3.5 py-2 rounded-md bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold transition-colors">
+          Kunci / Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Entity Scope Bar -->
+    <section aria-label="Filter Entitas Perusahaan" class="bg-white border border-slate-200 rounded-lg p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-600 mr-1">Filter Perusahaan:</span>
+        <div id="companyFilterGroup" class="flex flex-wrap gap-2" role="group" aria-label="Pilih Perusahaan"></div>
+      </div>
+      <div class="inline-flex items-center px-3 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800">
+        <span id="activeCompanyLabel">Menampilkan: PT WIGUNA INTI BATARA UTAMA (WIBU)</span>
+      </div>
+    </section>
+
+    <!-- 4-Column KPI Summary -->
+    <section aria-label="Ringkasan Keuangan" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Pending Pembayaran</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-600" aria-hidden="true"></span>
+        </div>
+        <p id="kpiPendingCount" class="text-2xl font-bold text-slate-900 mt-2 tabular-nums">0 Pengajuan</p>
+        <p id="kpiPendingAmount" class="text-xs font-mono font-semibold text-amber-800 mt-1 tabular-nums">Rp 0</p>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Sudah Dibayar (Paid)</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-700" aria-hidden="true"></span>
+        </div>
+        <p id="kpiPaidCount" class="text-2xl font-bold text-slate-900 mt-2 tabular-nums">14 Selesai</p>
+        <p id="kpiPaidAmount" class="text-xs font-mono font-semibold text-emerald-800 mt-1 tabular-nums">Rp 9.813.242</p>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Dengan Faktur Pajak</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-700" aria-hidden="true"></span>
+        </div>
+        <p id="kpiTaxCount" class="text-2xl font-bold text-slate-900 mt-2 tabular-nums">5 Berkas</p>
+        <p class="text-xs text-slate-600 mt-1">Format PDF &amp; JPG Tersedia</p>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Sinkronisasi Database</span>
+          <button type="button" id="toggleSyncErrorBtn" class="text-xs font-medium text-slate-600 hover:text-slate-900 underline">Uji Gangguan</button>
+        </div>
+        <p id="syncStatusText" class="text-base font-bold text-emerald-800 mt-2.5 flex items-center gap-2">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+          <span>Aktif Realtime</span>
+        </p>
+        <p class="text-xs text-slate-600 mt-1">Cloudflare D1 &amp; Google Sheets</p>
+      </div>
+    </section>
+
+    <!-- Non-Overlapping Primary Navigation Tabs -->
+    <nav aria-label="Modul Operasional" class="bg-white border border-slate-200 rounded-lg p-1.5">
+      <div id="mainTabs" role="tablist" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button type="button" role="tab" aria-selected="true" data-tab="queue" class="tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap bg-slate-900 text-white">
+          Kelola Request Bayar
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="input" class="tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100">
+          Input Request Bayar Baru
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="acc" class="tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100">
+          ACC Pengadaan &amp; Jasa
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="katalog" class="tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100">
+          Riwayat &amp; Katalog Harga ATK
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="rekap" class="tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100">
+          Rekap Bulanan ATK
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="sheets" class="tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100">
+          Pusat Google Sheets
+        </button>
+      </div>
+    </nav>
+
+    <!-- Error State Banner (Hidden by default, shown on sync error) -->
+    <div id="errorBanner" class="hidden bg-red-50 border border-red-300 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" role="alert">
+      <div>
+        <p class="text-sm font-bold text-red-900">Koneksi Sinkronisasi Cloudflare D1 Terputus</p>
+        <p class="text-xs text-red-800 mt-0.5">Data lokal tetap aman. Klik muat ulang untuk menyinkronkan antrean terbaru.</p>
+      </div>
+      <button type="button" id="retrySyncBtn" class="min-h-[44px] px-4 py-2 rounded-md bg-red-700 hover:bg-red-800 text-white text-xs font-semibold shrink-0">
+        Muat Ulang Sinkronisasi
+      </button>
+    </div>
+
+    <!-- TAB 1: Kelola Request Bayar -->
+    <section id="panel-queue" role="tabpanel" class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <div class="p-4 sm:p-6 border-b border-slate-200 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Daftar Antrean Request Pembayaran Operasional</h2>
+            <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Verifikasi bukti nota dan faktur pajak, lalu eksekusi pembayaran ke vendor.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="refreshBtn" class="min-h-[44px] px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold">
+              Refresh Data
+            </button>
+            <button type="button" id="exportExcelBtn" class="min-h-[44px] px-3.5 py-2 rounded-md border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs sm:text-sm font-semibold">
+              Export Excel
+            </button>
+            <button type="button" id="exportCsvBtn" class="min-h-[44px] px-3.5 py-2 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold">
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Unified Filter Toolbar -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
+          <div class="md:col-span-4">
+            <label for="searchInput" class="block text-xs font-semibold text-slate-700 mb-1">Cari ID, Vendor, atau Rekening</label>
+            <input id="searchInput" type="search" placeholder="Contoh: #RB-21, bungurshop, BCA..." class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-900 placeholder:text-slate-400" />
+          </div>
+
+          <div class="md:col-span-3">
+            <label for="statusSelect" class="block text-xs font-semibold text-slate-700 mb-1">Status Pembayaran</label>
+            <select id="statusSelect" class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-900 bg-white">
+              <option value="ALL">Semua Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Sudah Dibayar">Sudah Dibayar</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-3">
+            <label for="monthSelect" class="block text-xs font-semibold text-slate-700 mb-1">Periode Bulan</label>
+            <select id="monthSelect" class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-900 bg-white">
+              <option value="ALL">Semua Bulan</option>
+              <option value="2026-12">Desember 2026 (Bulan Ini)</option>
+              <option value="2026-11">November 2026</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="sortSelect" class="block text-xs font-semibold text-slate-700 mb-1">Urutan</label>
+            <select id="sortSelect" class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-900 bg-white">
+              <option value="newest">Terbaru</option>
+              <option value="oldest">Terlama</option>
+              <option value="highest">Nominal Tertinggi</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Bulk Action Bar -->
+        <div id="bulkBar" class="hidden bg-slate-900 text-white rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <span id="bulkCountLabel" class="text-xs sm:text-sm font-semibold">0 pengajuan dipilih</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="bulkMarkPaidBtn" class="min-h-[38px] px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+              Tandai Sudah Dibayar
+            </button>
+            <button type="button" id="bulkClearBtn" class="min-h-[38px] px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium">
+              Batal
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loadingState" class="hidden p-8 space-y-3" aria-live="polite">
+        <div class="h-10 bg-slate-100 rounded animate-pulse"></div>
+        <div class="h-14 bg-slate-100 rounded animate-pulse"></div>
+        <div class="h-14 bg-slate-100 rounded animate-pulse"></div>
+        <p class="text-xs text-slate-600 text-center pt-2">Memuat ulang data transaksi dari Cloudflare D1...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden p-12 text-center space-y-3">
+        <p class="text-base font-bold text-slate-900">Tidak ada pengajuan pada filter ini</p>
+        <p class="text-sm text-slate-600 max-w-md mx-auto">Belum ada transaksi yang cocok dengan entitas, bulan, atau kata kunci pencarian saat ini.</p>
+        <button type="button" id="resetFiltersBtn" class="min-h-[44px] px-4 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">
+          Reset Semua Filter
+        </button>
+      </div>
+
+      <!-- Data Table -->
+      <div id="tableWrapper" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[960px]">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <th class="py-3.5 px-4 w-10">
+                <input id="selectAllCheckbox" type="checkbox" aria-label="Pilih semua baris" class="w-4 h-4 rounded border-slate-300" />
+              </th>
+              <th class="py-3.5 px-3">ID &amp; Tanggal</th>
+              <th class="py-3.5 px-3">Perusahaan &amp; Pengaju</th>
+              <th class="py-3.5 px-3">Penerima Dana / Rekening</th>
+              <th class="py-3.5 px-3">Nominal</th>
+              <th class="py-3.5 px-3">Dokumen Bukti</th>
+              <th class="py-3.5 px-3">Faktur Pajak</th>
+              <th class="py-3.5 px-4 text-right">Status &amp; Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+        </table>
+      </div>
+
+      <div class="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-600">
+        <span id="tableFooterCount">Menampilkan 14 dari 14 pengajuan</span>
+        <span class="font-mono">Klik nomor rekening untuk menyalin langsung ke clipboard</span>
+      </div>
+    </section>
+
+    <!-- TAB 2: Input Request Bayar Baru -->
+    <section id="panel-input" role="tabpanel" class="hidden bg-white border border-slate-200 rounded-lg p-4 sm:p-6">
+      <div class="max-w-2xl">
+        <h2 class="text-lg font-bold text-slate-900">Input Request Pembayaran Operasional Baru</h2>
+        <p class="text-sm text-slate-600 mt-1">Pengajuan baru akan langsung masuk ke antrean pembayaran dan memperbarui total ringkasan.</p>
+
+        <form id="newRequestForm" class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="inpCompany" class="block text-xs font-semibold text-slate-700 mb-1">Entitas Perusahaan</label>
+            <select id="inpCompany" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm bg-white">
+              <option value="WIBU">PT WIGUNA INTI BATARA UTAMA (WIBU)</option>
+              <option value="SBI">PT SANPOTA BATARA (SBI)</option>
+              <option value="VISCATA">PT VISCATA INSPIRASI (VISCATA)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="inpDate" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Pengajuan</label>
+            <input id="inpDate" type="date" value="2026-12-07" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm font-mono" />
+          </div>
+
+          <div>
+            <label for="inpRequester" class="block text-xs font-semibold text-slate-700 mb-1">Nama Pengaju / Divisi</label>
+            <input id="inpRequester" type="text" placeholder="Contoh: GA / Michael" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm" />
+          </div>
+
+          <div>
+            <label for="inpVendor" class="block text-xs font-semibold text-slate-700 mb-1">Nama Penerima / Vendor</label>
+            <input id="inpVendor" type="text" placeholder="Contoh: Toko ATK Kurnia" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm" />
+          </div>
+
+          <div>
+            <label for="inpBank" class="block text-xs font-semibold text-slate-700 mb-1">Bank &amp; Nomor Rekening</label>
+            <input id="inpBank" type="text" placeholder="Contoh: BCA - 083866529776" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm font-mono" />
+          </div>
+
+          <div>
+            <label for="inpAccountName" class="block text-xs font-semibold text-slate-700 mb-1">Atas Nama Rekening</label>
+            <input id="inpAccountName" type="text" placeholder="Contoh: Gracecius Michael" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm" />
+          </div>
+
+          <div>
+            <label for="inpAmount" class="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp)</label>
+            <input id="inpAmount" type="number" min="1000" step="100" placeholder="250000" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm font-mono" />
+          </div>
+
+          <div class="flex items-end">
+            <label class="inline-flex items-center gap-2.5 min-h-[44px] text-sm text-slate-800">
+              <input id="inpHasTax" type="checkbox" class="w-4 h-4 rounded border-slate-300" />
+              <span>Sertakan Berkas Faktur Pajak</span>
+            </label>
+          </div>
+
+          <div class="sm:col-span-2 pt-2 flex items-center gap-3">
+            <button type="submit" class="min-h-[44px] px-5 py-2.5 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">
+              Simpan ke Antrean Pembayaran
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 3: ACC Pengadaan & Jasa -->
+    <section id="panel-acc" role="tabpanel" class="hidden bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Persetujuan (ACC) Pengadaan Barang &amp; Jasa</h2>
+        <p class="text-sm text-slate-600 mt-0.5">Tinjau pengajuan berstatus Pending sebelum diteruskan ke eksekusi transfer finance.</p>
+      </div>
+      <div id="accList" class="divide-y divide-slate-200 border border-slate-200 rounded-lg"></div>
+    </section>
+
+    <!-- TAB 4: Riwayat & Katalog Harga ATK -->
+    <section id="panel-katalog" role="tabpanel" class="hidden bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Riwayat &amp; Katalog Harga ATK Terverifikasi</h2>
+          <p class="text-sm text-slate-600 mt-0.5">Referensi harga satuan vendor berdasarkan transaksi yang sudah dibayar.</p>
+        </div>
+        <div class="w-full sm:w-64">
+          <label for="atkSearch" class="sr-only">Cari item ATK</label>
+          <input id="atkSearch" type="search" placeholder="Cari kertas A4, tinta, map..." class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md text-sm" />
+        </div>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 rounded-lg">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600">
+            <tr>
+              <th class="py-3 px-4">Nama Barang ATK</th>
+              <th class="py-3 px-4">Vendor Terakhir</th>
+              <th class="py-3 px-4">Entitas</th>
+              <th class="py-3 px-4">Harga Satuan</th>
+              <th class="py-3 px-4">Tanggal Update</th>
+            </tr>
+          </thead>
+          <tbody id="atkCatalogBody" class="divide-y divide-slate-200 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: Rekap Bulanan ATK -->
+    <section id="panel-rekap" role="tabpanel" class="hidden bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Rekap Pengeluaran Operasional &amp; ATK per Entitas</h2>
+        <p class="text-sm text-slate-600 mt-0.5">Akumulasi otomatis dari seluruh transaksi dalam database aktif.</p>
+      </div>
+      <div id="rekapGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 6: Pusat Google Sheets -->
+    <section id="panel-sheets" role="tabpanel" class="hidden bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Pusat Integrasi Google Sheets Finance</h2>
+        <p class="text-sm text-slate-600 mt-0.5">Akses langsung buku besar masing-masing PT yang tersinkronisasi dengan Cloudflare D1.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="border border-slate-200 rounded-lg p-4 space-y-2">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-900">Aktif Sinkron</span>
+          <h3 class="font-bold text-slate-900">PT Wiguna Inti Batara Utama</h3>
+          <p class="text-xs text-slate-600">Ledger Operasional &amp; Faktur Pajak WIBU 2026</p>
+          <button type="button" data-filter-jump="WIBU" class="min-h-[44px] w-full mt-2 px-3 py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-900">
+            Buka Filter WIBU di Antrean
+          </button>
+        </div>
+        <div class="border border-slate-200 rounded-lg p-4 space-y-2">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-900">Aktif Sinkron</span>
+          <h3 class="font-bold text-slate-900">PT Sanpota Batara</h3>
+          <p class="text-xs text-slate-600">Ledger Operasional &amp; Pengadaan SBI 2026</p>
+          <button type="button" data-filter-jump="SBI" class="min-h-[44px] w-full mt-2 px-3 py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-900">
+            Buka Filter SBI di Antrean
+          </button>
+        </div>
+        <div class="border border-slate-200 rounded-lg p-4 space-y-2">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">0 Transaksi</span>
+          <h3 class="font-bold text-slate-900">PT Viscata Inspirasi</h3>
+          <p class="text-xs text-slate-600">Ledger Operasional &amp; Pengadaan VISCATA 2026</p>
+          <button type="button" data-filter-jump="VISCATA" class="min-h-[44px] w-full mt-2 px-3 py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-900">
+            Buka Filter VISCATA di Antrean
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Dialog for Receipt / Faktur / Edit -->
+  <div id="actionModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="bg-white border border-slate-200 rounded-lg max-w-lg w-full p-6 shadow-lg space-y-4">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900">Detail Transaksi</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-600 mt-0.5"></p>
+        </div>
+        <button type="button" id="closeModalBtn" aria-label="Tutup dialog" class="min-h-[36px] min-w-[36px] rounded-md border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-sm">
+          X
+        </button>
+      </div>
+      <div id="modalBody" class="space-y-4 text-sm text-slate-800"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-md shadow-lg border border-slate-700"></div>
+
+  <script>
+    const COMPANIES = {
+      ALL: { code: 'ALL', short: 'Semua PT', full: 'SEMUA ENTITAS PERUSAHAAN (SBI, WIBU, VISCATA)' },
+      SBI: { code: 'SBI', short: 'SBI', full: 'PT SANPOTA BATARA (SBI)' },
+      WIBU: { code: 'WIBU', short: 'WIBU', full: 'PT WIGUNA INTI BATARA UTAMA (WIBU)' },
+      VISCATA: { code: 'VISCATA', short: 'VISCATA', full: 'PT VISCATA INSPIRASI (VISCATA)' },
+    };
+
+    let records = [
+      { id: 'RB-21', date: '2026-12-05', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'bungurshop', bank: 'BCA - 126', accountNo: '083866529776', accountName: 'Gracecius Michael Elliawan', amount: 192200, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Bungurshop_05122026.jpg' },
+      { id: 'RB-20', date: '2026-12-02', company: 'WIBU', requester: 'Michael', phone: '083866529776', vendor: 'Toko Terpal Nenek Jogja', bank: 'Seabank', accountNo: '901911073546', accountName: 'Toko Terpal Nenek Jogja', amount: 960000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Terpal_02122026.jpg' },
+      { id: 'RB-19', date: '2026-11-29', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'CV Mitra Karya Abadi', bank: 'Mandiri', accountNo: '1300019283746', accountName: 'CV Mitra Karya Abadi', amount: 1450000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Inv_MitraKarya_2911.pdf' },
+      { id: 'RB-18', date: '2026-11-27', company: 'WIBU', requester: 'Michael', phone: '083866529776', vendor: 'PT Sumber Makmur Logistik', bank: 'BCA', accountNo: '7770918273', accountName: 'PT Sumber Makmur Logistik', amount: 1285500, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Inv_SumberMakmur_2711.pdf' },
+      { id: 'RB-17', date: '2026-11-25', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'Toko Listrik Cahaya Baru', bank: 'BRI', accountNo: '041201009827503', accountName: 'Hendra Wijaya', amount: 435000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Listrik_2511.jpg' },
+      { id: 'RB-16', date: '2026-11-22', company: 'WIBU', requester: 'Finance', phone: '081221908811', vendor: 'PT Astra Graphia Tbk', bank: 'BCA', accountNo: '2063019283', accountName: 'PT Astra Graphia Tbk', amount: 1620000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Inv_Astragraphia_2211.pdf' },
+      { id: 'RB-15', date: '2026-11-19', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'Warung Makan Bu Siti', bank: 'BCA', accountNo: '4371928374', accountName: 'Siti Aminah', amount: 275000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Konsumsi_1911.jpg' },
+      { id: 'RB-14', date: '2026-11-16', company: 'WIBU', requester: 'Michael', phone: '083866529776', vendor: 'PT Bhinneka Mentari Dimensi', bank: 'Mandiri', accountNo: '1220098172635', accountName: 'PT Bhinneka Mentari Dimensi', amount: 1140000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Inv_Bhinneka_1611.pdf' },
+      { id: 'RB-13', date: '2026-11-14', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'JNE Express Bandung', bank: 'BCA', accountNo: '0083918273', accountName: 'PT Tiki Jalur Nugraha Ekakurir', amount: 168500, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Resi_JNE_1411.jpg' },
+      { id: 'RB-12', date: '2026-11-11', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'PD Jaya Teknik Mandiri', bank: 'BNI', accountNo: '0192837465', accountName: 'PD Jaya Teknik Mandiri', amount: 890000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Inv_JayaTeknik_1111.pdf' },
+      { id: 'RB-11', date: '2026-11-08', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'Toko ATK Kurnia Agung', bank: 'BCA', accountNo: '5140928371', accountName: 'Kurnia Agung', amount: 342042, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_ATK_0811.jpg' },
+      { id: 'RB-10', date: '2026-11-05', company: 'WIBU', requester: 'Michael', phone: '083866529776', vendor: 'Bengkel Las Sinar Jaya', bank: 'BRI', accountNo: '002101092837501', accountName: 'Dedi Supriyadi', amount: 520000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Las_0511.jpg' },
+      { id: 'RB-09', date: '2026-11-03', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'Fotokopi & Percetakan Prisma', bank: 'BCA', accountNo: '2820192834', accountName: 'Rina Marlina', amount: 215000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Prisma_0311.jpg' },
+      { id: 'RB-08', date: '2026-11-01', company: 'WIBU', requester: 'GA', phone: '083866529776', vendor: 'Indomaret Point Pantry', bank: 'BCA', accountNo: '0053091827', accountName: 'PT Indomarco Prismatama', amount: 320000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Struk_Pantry_0111.jpg' },
+
+      { id: 'RB-07', date: '2026-12-06', company: 'SBI', requester: 'Rizky', phone: '081320981122', vendor: 'PT Multipolar Technology', bank: 'BCA', accountNo: '3910293847', accountName: 'PT Multipolar Technology', amount: 1850000, status: 'Pending', hasReceipt: true, hasTax: true, receiptNote: 'Inv_Multipolar_0612.pdf' },
+      { id: 'RB-06', date: '2026-12-04', company: 'SBI', requester: 'Rizky', phone: '081320981122', vendor: 'Toko Baut & Teknik Sentosa', bank: 'Mandiri', accountNo: '1310009182734', accountName: 'Budi Santoso', amount: 410000, status: 'Pending', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Sentosa_0412.jpg' },
+      { id: 'RB-05', date: '2026-11-28', company: 'SBI', requester: 'Nadia', phone: '085722910033', vendor: 'PT Gramedia Asri Media', bank: 'BCA', accountNo: '0013092817', accountName: 'PT Gramedia Asri Media', amount: 675000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Inv_Gramedia_2811.pdf' },
+      { id: 'RB-04', date: '2026-11-21', company: 'SBI', requester: 'Rizky', phone: '081320981122', vendor: 'CV Berkah Logistik Bandung', bank: 'BNI', accountNo: '0827364519', accountName: 'CV Berkah Logistik', amount: 920000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Berkah_2111.jpg' },
+      { id: 'RB-03', date: '2026-11-15', company: 'SBI', requester: 'Nadia', phone: '085722910033', vendor: 'PT Telkom Indonesia', bank: 'Mandiri', accountNo: '120000918273', accountName: 'PT Telkom Indonesia', amount: 1150000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: true, receiptNote: 'Tagihan_Telkom_1511.pdf' },
+      { id: 'RB-02', date: '2026-11-10', company: 'SBI', requester: 'Rizky', phone: '081320981122', vendor: 'Toko Cat Warna Indah', bank: 'BCA', accountNo: '7750192837', accountName: 'Agus Setiawan', amount: 540000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Nota_Cat_1011.jpg' },
+      { id: 'RB-01', date: '2026-11-04', company: 'SBI', requester: 'Nadia', phone: '085722910033', vendor: 'Apotek Kimia Farma (P3K)', bank: 'Mandiri', accountNo: '132009182736', accountName: 'PT Kimia Farma Apotek', amount: 285000, status: 'Sudah Dibayar', hasReceipt: true, hasTax: false, receiptNote: 'Struk_P3K_0411.jpg' },
+    ];
+
+    const ATK_CATALOG = [
+      { item: 'Kertas HVS A4 80gsm (1 Box / 5 Rim)', vendor: 'Toko ATK Kurnia Agung', company: 'WIBU', price: 245000, updated: '08/11/2026' },
+      { item: 'Toner Cartridge LaserJet Black', vendor: 'PT Astra Graphia Tbk', company: 'WIBU', price: 810000, updated: '22/11/2026' },
+      { item: 'Ordner Lever Arch File Folio (1 Lusin)', vendor: 'PT Gramedia Asri Media', company: 'SBI', price: 337500, updated: '28/11/2026' },
+      { item: 'Pulpen Gel Hitam 0.5mm (1 Pack / 12 Pcs)', vendor: 'Toko ATK Kurnia Agung', company: 'WIBU', price: 48500, updated: '08/11/2026' },
+      { item: 'Lakban Bening 48mm x 90 Yard (6 Roll)', vendor: 'Fotokopi & Percetakan Prisma', company: 'WIBU', price: 72000, updated: '03/11/2026' },
+    ];
+
+    let state = {
+      company: 'WIBU',
+      status: 'ALL',
+      month: 'ALL',
+      sort: 'newest',
+      search: '',
+      selectedIds: new Set(),
+      activeTab: 'queue',
+      syncError: false,
+    };
+
+    const formatIDR = (num) => 'Rp ' + Number(num).toLocaleString('id-ID');
+    const formatDateID = (iso) => {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function getCompanyScopedRecords() {
+      if (state.company === 'ALL') return records;
+      return records.filter((r) => r.company === state.company);
+    }
+
+    function getFilteredRecords() {
+      let list = getCompanyScopedRecords();
+      if (state.status !== 'ALL') {
+        list = list.filter((r) => r.status === state.status);
+      }
+      if (state.month !== 'ALL') {
+        list = list.filter((r) => r.date.startsWith(state.month));
+      }
+      if (state.search.trim()) {
+        const q = state.search.trim().toLowerCase();
+        list = list.filter((r) =>
+          r.id.toLowerCase().includes(q) ||
+          r.vendor.toLowerCase().includes(q) ||
+          r.accountNo.toLowerCase().includes(q) ||
+          r.accountName.toLowerCase().includes(q) ||
+          r.bank.toLowerCase().includes(q) ||
+          r.requester.toLowerCase().includes(q)
+        );
+      }
+      list = [...list].sort((a, b) => {
+        if (state.sort === 'newest') return b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
+        if (state.sort === 'oldest') return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+        return b.amount - a.amount;
+      });
+      return list;
+    }
+
+    function renderCompanyFilters() {
+      const container = document.getElementById('companyFilterGroup');
+      const counts = {
+        ALL: records.length,
+        SBI: records.filter((r) => r.company === 'SBI').length,
+        WIBU: records.filter((r) => r.company === 'WIBU').length,
+        VISCATA: records.filter((r) => r.company === 'VISCATA').length,
+      };
+      container.innerHTML = Object.values(COMPANIES).map((c) => {
+        const active = state.company === c.code;
+        return `
+          <button
+            type="button"
+            data-company="${c.code}"
+            aria-pressed="${active}"
+            class="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+              active
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }"
+          >
+            ${c.short} (${counts[c.code]})
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('activeCompanyLabel').textContent = `Menampilkan: ${COMPANIES[state.company].full}`;
+    }
+
+    function renderKPIs() {
+      const scoped = getCompanyScopedRecords();
+      const pending = scoped.filter((r) => r.status === 'Pending');
+      const paid = scoped.filter((r) => r.status === 'Sudah Dibayar');
+      const taxCount = scoped.filter((r) => r.hasTax).length;
+
+      const pendingSum = pending.reduce((acc, r) => acc + r.amount, 0);
+      const paidSum = paid.reduce((acc, r) => acc + r.amount, 0);
+
+      document.getElementById('kpiPendingCount').textContent = `${pending.length} Pengajuan`;
+      document.getElementById('kpiPendingAmount').textContent = formatIDR(pendingSum);
+      document.getElementById('kpiPaidCount').textContent = `${paid.length} Selesai`;
+      document.getElementById('kpiPaidAmount').textContent = formatIDR(paidSum);
+      document.getElementById('kpiTaxCount').textContent = `${taxCount} Berkas`;
+    }
+
+    function renderTable() {
+      const filtered = getFilteredRecords();
+      const scopedCount = getCompanyScopedRecords().length;
+      const tbody = document.getElementById('tableBody');
+      const emptyState = document.getElementById('emptyState');
+      const tableWrapper = document.getElementById('tableWrapper');
+
+      document.getElementById('tableFooterCount').textContent = `Menampilkan ${filtered.length} dari ${scopedCount} pengajuan`;
+
+      if (filtered.length === 0) {
+        tableWrapper.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tableWrapper.classList.remove('hidden');
+
+      tbody.innerHTML = filtered.map((row) => {
+        const checked = state.selectedIds.has(row.id) ? 'checked' : '';
+        const isPaid = row.status === 'Sudah Dibayar';
+        return `
+          <tr class="hover:bg-slate-50/90 transition-colors">
+            <td class="py-3.5 px-4 align-top">
+              <input type="checkbox" data-select-id="${row.id}" ${checked} aria-label="Pilih ${row.id}" class="w-4 h-4 mt-1 rounded border-slate-300" />
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-mono font-semibold text-slate-900">#${row.id}</div>
+              <div class="text-xs font-mono text-slate-600 mt-0.5">${formatDateID(row.date)}</div>
+              <button type="button" data-action="edit" data-id="${row.id}" class="mt-2 inline-flex items-center px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">
+                Edit Tgl &amp; Nominal
+              </button>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-semibold text-slate-900 text-xs leading-snug max-w-[200px]">${COMPANIES[row.company].full}</div>
+              <div class="text-xs text-slate-600 mt-1">Pengaju: <span class="font-medium text-slate-800">${row.requester}</span></div>
+              <div class="text-xs font-mono text-slate-500">${row.phone}</div>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-semibold text-slate-900">${row.vendor}</div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="text-xs font-mono font-semibold text-slate-800">${row.bank} &bull; ${row.accountNo}</span>
+                <button type="button" data-action="copy" data-copy="${row.accountNo}" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700" title="Salin nomor rekening">
+                  Salin
+                </button>
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">a.n. ${row.accountName}</div>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-mono font-bold text-slate-900 tabular-nums">${formatIDR(row.amount)}</div>
+              <div class="text-xs text-slate-500 mt-0.5">Transfer Bank</div>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="flex flex-col items-start gap-1.5">
+                <button type="button" data-action="receipt" data-id="${row.id}" class="min-h-[34px] px-3 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800">
+                  Lihat Nota
+                </button>
+                <button type="button" data-action="replace-receipt" data-id="${row.id}" class="text-xs font-medium text-slate-600 hover:text-slate-900 underline">
+                  Ganti Berkas
+                </button>
+              </div>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              ${
+                row.hasTax
+                  ? `<div class="space-y-1.5">
+                      <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-900">Tersedia (PDF)</span>
+                      <div>
+                        <button type="button" data-action="tax" data-id="${row.id}" class="text-xs font-semibold text-emerald-800 hover:underline">Lihat Faktur</button>
+                      </div>
+                    </div>`
+                  : `<div class="space-y-1.5">
+                      <span class="inline-block text-xs text-slate-500">Belum Ada</span>
+                      <div>
+                        <button type="button" data-action="upload-tax" data-id="${row.id}" class="min-h-[34px] px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">
+                          Upload Faktur
+                        </button>
+                      </div>
+                    </div>`
+              }
+            </td>
+            <td class="py-3.5 px-4 align-top text-right">
+              <div class="inline-flex flex-col items-end gap-2">
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${
+                  isPaid ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'
+                }">
+                  ${row.status}
+                </span>
+                <button type="button" data-action="toggle-status" data-id="${row.id}" class="min-h-[36px] px-3 py-1 rounded-md border text-xs font-semibold transition-colors ${
+                  isPaid
+                    ? 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+                    : 'border-emerald-700 bg-emerald-700 hover:bg-emerald-600 text-white'
+                }">
+                  ${isPaid ? 'Ubah ke Pending' : 'Eksekusi Bayar'}
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      updateBulkBar();
+    }
+
+    function updateBulkBar() {
+      const bar = document.getElementById('bulkBar');
+      const count = state.selectedIds.size;
+      if (count === 0) {
+        bar.classList.add('hidden');
+      } else {
+        bar.classList.remove('hidden');
+        document.getElementById('bulkCountLabel').textContent = `${count} pengajuan dipilih`;
+      }
+    }
+
+    function renderSecondaryPanels() {
+      // ACC Pengadaan Panel
+      const pendingItems = records.filter((r) => r.status === 'Pending');
+      const accList = document.getElementById('accList');
+      if (pendingItems.length === 0) {
+        accList.innerHTML = `<div class="p-6 text-sm text-slate-600">Seluruh pengajuan pengadaan telah disetujui dan dibayarkan.</div>`;
+      } else {
+        accList.innerHTML = pendingItems.map((r) => `
+          <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <div class="font-mono text-xs font-semibold text-slate-600">#${r.id} &bull; ${r.company} &bull; ${formatDateID(r.date)}</div>
+              <div class="font-bold text-slate-900 mt-0.5">${r.vendor} (${formatIDR(r.amount)})</div>
+              <div class="text-xs text-slate-600">Pengaju: ${r.requester} &bull; ${r.bank} ${r.accountNo}</div>
+            </div>
+            <button type="button" data-action="toggle-status" data-id="${r.id}" class="min-h-[44px] px-4 py-2 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold shrink-0">
+              ACC &amp; Tandai Dibayar
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // ATK Catalog Panel
+      const q = (document.getElementById('atkSearch')?.value || '').toLowerCase();
+      const filteredAtk = ATK_CATALOG.filter((item) =>
+        item.item.toLowerCase().includes(q) || item.vendor.toLowerCase().includes(q)
+      );
+      document.getElementById('atkCatalogBody').innerHTML = filteredAtk.map((a) => `
+        <tr>
+          <td class="py-3 px-4 font-medium text-slate-900">${a.item}</td>
+          <td class="py-3 px-4 text-slate-700">${a.vendor}</td>
+          <td class="py-3 px-4 font-mono text-xs font-semibold">${a.company}</td>
+          <td class="py-3 px-4 font-mono font-semibold text-slate-900">${formatIDR(a.price)}</td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-600">${a.updated}</td>
+        </tr>
+      `).join('');
+
+      // Rekap Bulanan Panel
+      document.getElementById('rekapGrid').innerHTML = ['WIBU', 'SBI', 'VISCATA'].map((code) => {
+        const list = records.filter((r) => r.company === code);
+        const total = list.reduce((sum, r) => sum + r.amount, 0);
+        return `
+          <div class="border border-slate-200 rounded-lg p-4 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">${code}</div>
+            <div class="text-sm font-bold text-slate-900">${COMPANIES[code].full}</div>
+            <div class="text-xl font-mono font-bold text-slate-900 pt-1">${formatIDR(total)}</div>
+            <div class="text-xs text-slate-600">${list.length} total pengajuan tercatat</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderCompanyFilters();
+      renderKPIs();
+      renderTable();
+      renderSecondaryPanels();
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.setAttribute('aria-selected', String(active));
+        btn.className = active
+          ? 'tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap bg-slate-900 text-white'
+          : 'tab-btn min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100';
+      });
+      ['queue', 'input', 'acc', 'katalog', 'rekap', 'sheets'].forEach((panel) => {
+        document.getElementById(`panel-${panel}`).classList.toggle('hidden', panel !== tabName);
+      });
+    }
+
+    function openModal(title, subtitle, bodyHTML) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalSubtitle').textContent = subtitle;
+      document.getElementById('modalBody').innerHTML = bodyHTML;
+      document.getElementById('actionModal').classList.remove('hidden');
+      document.getElementById('closeModalBtn').focus();
+    }
+
+    function closeModal() {
+      document.getElementById('actionModal').classList.add('hidden');
+    }
+
+    // Event Listeners
+    document.getElementById('companyFilterGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-company]');
+      if (!btn) return;
+      state.company = btn.dataset.company;
+      state.selectedIds.clear();
+      renderAll();
+    });
+
+    document.getElementById('mainTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tab]');
+      if (btn) switchTab(btn.dataset.tab);
+    });
+
+    document.querySelectorAll('[data-switch-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.switchTab));
+    });
+
+    document.querySelectorAll('[data-filter-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.company = btn.dataset.filterJump;
+        switchTab('queue');
+        renderAll();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderTable();
+    });
+
+    document.getElementById('statusSelect').addEventListener('change', (e) => {
+      state.status = e.target.value;
+      renderTable();
+    });
+
+    document.getElementById('monthSelect').addEventListener('change', (e) => {
+      state.month = e.target.value;
+      renderTable();
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      state.sort = e.target.value;
+      renderTable();
+    });
+
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      state.company = 'ALL';
+      state.status = 'ALL';
+      state.month = 'ALL';
+      state.search = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('statusSelect').value = 'ALL';
+      document.getElementById('monthSelect').value = 'ALL';
+      renderAll();
+    });
+
+    document.getElementById('selectAllCheckbox').addEventListener('change', (e) => {
+      const filtered = getFilteredRecords();
+      if (e.target.checked) {
+        filtered.forEach((r) => state.selectedIds.add(r.id));
+      } else {
+        state.selectedIds.clear();
+      }
+      renderTable();
+    });
+
+    document.getElementById('bulkMarkPaidBtn').addEventListener('click', () => {
+      records = records.map((r) => (state.selectedIds.has(r.id) ? { ...r, status: 'Sudah Dibayar' } : r));
+      const count = state.selectedIds.size;
+      state.selectedIds.clear();
+      renderAll();
+      showToast(`${count} pengajuan berhasil ditandai Sudah Dibayar.`);
+    });
+
+    document.getElementById('bulkClearBtn').addEventListener('click', () => {
+      state.selectedIds.clear();
+      renderTable();
+    });
+
+    document.addEventListener('click', (e) => {
+      const checkbox = e.target.closest('[data-select-id]');
+      if (checkbox) {
+        const id = checkbox.dataset.selectId;
+        if (checkbox.checked) state.selectedIds.add(id);
+        else state.selectedIds.delete(id);
+        updateBulkBar();
+        return;
+      }
+
+      const actionBtn = e.target.closest('[data-action]');
+      if (!actionBtn) return;
+
+      const action = actionBtn.dataset.action;
+      const id = actionBtn.dataset.id;
+      const item = records.find((r) => r.id === id);
+
+      if (action === 'copy') {
+        navigator.clipboard?.writeText(actionBtn.dataset.copy);
+        showToast(`Nomor rekening ${actionBtn.dataset.copy} disalin.`);
+      } else if (action === 'toggle-status' && item) {
+        item.status = item.status === 'Sudah Dibayar' ? 'Pending' : 'Sudah Dibayar';
+        renderAll();
+        showToast(`Status #${item.id} diubah menjadi ${item.status}.`);
+      } else if (action === 'receipt' && item) {
+        openModal(
+          `Bukti Nota #${item.id}`,
+          `${item.vendor} | ${formatIDR(item.amount)}`,
+          `<div class="p-4 bg-slate-50 border border-slate-200 rounded-md font-mono text-xs space-y-1">
+            <div>Berkas: ${item.receiptNote}</div>
+            <div>Tanggal: ${formatDateID(item.date)}</div>
+            <div>Penerima: ${item.accountName} (${item.bank} ${item.accountNo})</div>
+          </div>`
+        );
+      } else if (action === 'replace-receipt' && item) {
+        openModal(
+          `Ganti Bukti Nota #${item.id}`,
+          item.vendor,
+          `<form id="replaceReceiptForm" class="space-y-4">
+            <div>
+              <label for="newReceiptName" class="block text-xs font-semibold text-slate-700 mb-1">Nama Berkas Nota Baru (JPG/PDF)</label>
+              <input id="newReceiptName" type="text" value="Revisi_${item.receiptNote}" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md font-mono text-xs" />
+            </div>
+            <button type="submit" class="min-h-[44px] px-4 py-2 rounded-md bg-slate-900 text-white text-xs font-semibold">Simpan Berkas</button>
+          </form>`
+        );
+        document.getElementById('replaceReceiptForm').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          item.receiptNote = document.getElementById('newReceiptName').value;
+          closeModal();
+          renderAll();
+          showToast(`Bukti nota #${item.id} diperbarui.`);
+        });
+      } else if ((action === 'upload-tax' || action === 'tax') && item) {
+        openModal(
+          `Faktur Pajak #${item.id}`,
+          `${item.vendor} | ${COMPANIES[item.company].short}`,
+          `<div class="space-y-4">
+            <p class="text-xs text-slate-600">Status saat ini: <strong>${item.hasTax ? 'Berkas Faktur Pajak Terverifikasi (PDF)' : 'Belum diunggah'}</strong></p>
+            <button type="button" id="confirmTaxBtn" class="min-h-[44px] px-4 py-2 rounded-md bg-emerald-700 text-white text-xs font-semibold">
+              ${item.hasTax ? 'Tutup Pratinjau' : 'Konfirmasi Upload Faktur Pajak (PDF)'}
+            </button>
+          </div>`
+        );
+        document.getElementById('confirmTaxBtn').addEventListener('click', () => {
+          if (!item.hasTax) {
+            item.hasTax = true;
+            renderAll();
+            showToast(`Faktur pajak #${item.id} berhasil diunggah.`);
+          }
+          closeModal();
+        });
+      } else if (action === 'edit' && item) {
+        openModal(
+          `Edit Tanggal & Nominal #${item.id}`,
+          item.vendor,
+          `<form id="editRowForm" class="space-y-4">
+            <div>
+              <label for="editDateInput" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Pengajuan</label>
+              <input id="editDateInput" type="date" value="${item.date}" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md font-mono text-sm" />
+            </div>
+            <div>
+              <label for="editAmountInput" class="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp)</label>
+              <input id="editAmountInput" type="number" value="${item.amount}" min="1000" required class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-md font-mono text-sm" />
+            </div>
+            <button type="submit" class="min-h-[44px] px-4 py-2 rounded-md bg-slate-900 text-white text-xs font-semibold">Simpan Perubahan</button>
+          </form>`
+        );
+        document.getElementById('editRowForm').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          item.date = document.getElementById('editDateInput').value;
+          item.amount = Number(document.getElementById('editAmountInput').value);
+          closeModal();
+          renderAll();
+          showToast(`Data #${item.id} berhasil diperbarui.`);
+        });
+      }
+    });
+
+    // New Request Form Submit
+    document.getElementById('newRequestForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nextNum = records.length + 1;
+      const newId = `RB-${String(nextNum).padStart(2, '0')}`;
+      const newRecord = {
+        id: newId,
+        date: document.getElementById('inpDate').value,
+        company: document.getElementById('inpCompany').value,
+        requester: document.getElementById('inpRequester').value.trim(),
+        phone: '083866529776',
+        vendor: document.getElementById('inpVendor').value.trim(),
+        bank: document.getElementById('inpBank').value.trim(),
+        accountNo: document.getElementById('inpBank').value.replace(/\D/g, '') || '083866529776',
+        accountName: document.getElementById('inpAccountName').value.trim(),
+        amount: Number(document.getElementById('inpAmount').value),
+        status: 'Pending',
+        hasReceipt: true,
+        hasTax: document.getElementById('inpHasTax').checked,
+        receiptNote: `Nota_${newId}.pdf`,
+      };
+      records.unshift(newRecord);
+      state.company = newRecord.company;
+      e.target.reset();
+      switchTab('queue');
+      renderAll();
+      showToast(`Pengajuan #${newId} berhasil ditambahkan.`);
+    });
+
+    // Refresh & Error Simulation
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      document.getElementById('tableWrapper').classList.add('hidden');
+      document.getElementById('loadingState').classList.remove('hidden');
+      setTimeout(() => {
+        document.getElementById('loadingState').classList.add('hidden');
+        renderTable();
+        showToast('Data berhasil disinkronkan dengan Cloudflare D1.');
+      }, 450);
+    });
+
+    function setSyncError(hasError) {
+      state.syncError = hasError;
+      document.getElementById('errorBanner').classList.toggle('hidden', !hasError);
+      const statusEl = document.getElementById('syncStatusText');
+      if (hasError) {
+        statusEl.className = 'text-base font-bold text-red-700 mt-2.5 flex items-center gap-2';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-600"></span><span>Gangguan Koneksi</span>';
+      } else {
+        statusEl.className = 'text-base font-bold text-emerald-800 mt-2.5 flex items-center gap-2';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-600"></span><span>Aktif Realtime</span>';
+      }
+    }
+
+    document.getElementById('toggleSyncErrorBtn').addEventListener('click', () => setSyncError(!state.syncError));
+    document.getElementById('retrySyncBtn').addEventListener('click', () => {
+      setSyncError(false);
+      showToast('Koneksi database pulih.');
+    });
+
+    // Export Excel & CSV via SheetJS
+    function exportData(format) {
+      const rows = getFilteredRecords().map((r) => ({
+        ID: `#${r.id}`,
+        Tanggal: formatDateID(r.date),
+        Perusahaan: COMPANIES[r.company].full,
+        Pengaju: r.requester,
+        Vendor: r.vendor,
+        Rekening: `${r.bank} ${r.accountNo} (${r.accountName})`,
+        Nominal_IDR: r.amount,
+        Faktur_Pajak: r.hasTax ? 'Ada' : 'Belum Ada',
+        Status: r.status,
+      }));
+      if (typeof XLSX === 'undefined') {
+        showToast('Library SheetJS sedang dimuat. Coba beberapa detik lagi.');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Antrean_Pembayaran');
+      XLSX.writeFile(wb, `Rekap_Pembayaran_${state.company}_2026.${format}`);
+      showToast(`File .${format} berhasil diunduh.`);
+    }
+
+    document.getElementById('exportExcelBtn').addEventListener('click', () => exportData('xlsx'));
+    document.getElementById('exportCsvBtn').addEventListener('click', () => exportData('csv'));
+
+    // Lock Screen & Keyboard Escape
+    document.getElementById('lockBtn').addEventListener('click', () => {
+      document.getElementById('lockScreen').classList.remove('hidden');
+      document.getElementById('pinInput').focus();
+    });
+
+    document.getElementById('unlockForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('pinInput').value === '1234') {
+        document.getElementById('pinError').classList.add('hidden');
+        document.getElementById('lockScreen').classList.add('hidden');
+        showToast('Sesi Admin & Finance dibuka.');
+      } else {
+        document.getElementById('pinError').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('actionModal').addEventListener('click', (e) => {
+      if (e.target.id === 'actionModal') closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    document.getElementById('atkSearch').addEventListener('input', renderSecondaryPanels);
+
+    renderAll();
+  </script>
+</body>
+</html>
